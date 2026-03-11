@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desafío Musical - Lectura de Notas</title>
+    <!-- Usamos Tailwind CSS para un diseño moderno y responsive sin archivos extra -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente amigable y moderna -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            user-select: none; /* Evita que los alumnos seleccionen texto por error al jugar */
+        }
+        
+        /* Animaciones para el feedback */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+        }
+        .shake { animation: shake 0.4s ease-in-out; }
+        
+        @keyframes pop {
+            0% { transform: scale(0.9); opacity: 0; }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop { animation: pop 0.3s ease-out; }
+
+        /* Estilos del pentagrama SVG */
+        .staff-line { stroke: #333; stroke-width: 2; }
+        .note-head { fill: #111; }
+        .ledger-line { stroke: #333; stroke-width: 3; stroke-linecap: round; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-100 via-purple-100 to-pink-100 min-h-screen flex items-center justify-center p-4 text-gray-800">
+
+    <!-- CONTENEDOR PRINCIPAL DE LA APP -->
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border-4 border-white relative">
+        
+        <!-- PANTALLA 1: INICIO -->
+        <div id="screen-start" class="p-8 flex flex-col items-center text-center">
+            <div class="text-6xl mb-4">🎵</div>
+            <h1 class="text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-500 mb-2">
+                Desafío Musical
+            </h1>
+            <p class="text-lg text-gray-600 mb-8">Adivina la nota en el pentagrama antes de que acabe el tiempo.</p>
+
+            <!-- Selector de Modos -->
+            <div class="w-full max-w-md bg-gray-50 rounded-2xl p-6 border-2 border-gray-100 mb-8">
+                <h2 class="text-xl font-bold mb-4 text-gray-700">Elige un modo de juego:</h2>
+                
+                <!-- Pestañas de modo -->
+                <div class="flex space-x-2 mb-6 bg-gray-200 rounded-lg p-1">
+                    <button id="btn-mode-survival" class="flex-1 py-2 rounded-md bg-white shadow-sm font-bold text-purple-600 transition-all">Supervivencia</button>
+                    <button id="btn-mode-timeattack" class="flex-1 py-2 rounded-md font-bold text-gray-500 hover:text-purple-500 transition-all">Contrarreloj</button>
+                </div>
+
+                <!-- Opciones de Supervivencia -->
+                <div id="options-survival" class="space-y-3">
+                    <p class="text-sm text-gray-500 mb-2">Tienes 3 vidas. ¿Cuánto tiempo por nota?</p>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button class="diff-btn bg-purple-100 hover:bg-purple-200 text-purple-800 font-bold py-2 rounded-lg border-2 border-purple-300" data-time="10">Fácil<br><span class="text-xs font-normal">10s</span></button>
+                        <button class="diff-btn bg-purple-600 text-white font-bold py-2 rounded-lg border-2 border-purple-600 ring-2 ring-offset-2 ring-purple-400" data-time="5">Medio<br><span class="text-xs font-normal">5s</span></button>
+                        <button class="diff-btn bg-purple-100 hover:bg-purple-200 text-purple-800 font-bold py-2 rounded-lg border-2 border-purple-300" data-time="3">Difícil<br><span class="text-xs font-normal">3s</span></button>
+                    </div>
+                </div>
+
+                <!-- Opciones de Contrarreloj (Oculto por defecto) -->
+                <div id="options-timeattack" class="space-y-3 hidden">
+                    <p class="text-sm text-gray-500 mb-2">Sin vidas. ¿Cuánto tiempo total?</p>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button class="time-btn bg-pink-100 hover:bg-pink-200 text-pink-800 font-bold py-2 rounded-lg border-2 border-pink-300" data-time="30">Rápido<br><span class="text-xs font-normal">30s</span></button>
+                        <button class="time-btn bg-pink-600 text-white font-bold py-2 rounded-lg border-2 border-pink-600 ring-2 ring-offset-2 ring-pink-400" data-time="60">Normal<br><span class="text-xs font-normal">60s</span></button>
+                        <button class="time-btn bg-pink-100 hover:bg-pink-200 text-pink-800 font-bold py-2 rounded-lg border-2 border-pink-300" data-time="90">Largo<br><span class="text-xs font-normal">90s</span></button>
+                    </div>
+                </div>
+            </div>
+
+            <button id="btn-start" class="w-full max-w-md bg-gradient-to-r from-green-400 to-emerald-500 hover:from-green-500 hover:to-emerald-600 text-white font-black text-2xl py-4 rounded-xl shadow-lg transform transition hover:scale-105 active:scale-95">
+                ¡EMPEZAR!
+            </button>
+        </div>
+
+        <!-- PANTALLA 2: JUEGO -->
+        <div id="screen-game" class="hidden flex-col h-full min-h-[500px]">
+            <!-- Barra Superior (HUD) -->
+            <div class="bg-gray-800 text-white p-4 flex justify-between items-center shadow-md z-10">
+                <div class="flex items-center space-x-2">
+                    <span class="text-gray-400 text-sm font-bold uppercase tracking-wider">Puntos</span>
+                    <span id="score-display" class="text-3xl font-black text-yellow-400">0</span>
+                </div>
+                
+                <div id="timer-display" class="text-2xl font-black px-4 py-1 bg-gray-700 rounded-full flex items-center space-x-2">
+                    <span>⏱️</span>
+                    <span id="time-left">--</span>
+                </div>
+
+                <div id="lives-container" class="flex items-center space-x-1 text-2xl">
+                    <span class="life">❤️</span>
+                    <span class="life">❤️</span>
+                    <span class="life">❤️</span>
+                </div>
+            </div>
+
+            <!-- Área del Pentagrama -->
+            <div class="flex-grow flex flex-col items-center justify-center p-6 bg-white relative">
+                <!-- Mensaje de Feedback Pedagógico -->
+                <div id="feedback-msg" class="absolute top-4 left-0 right-0 text-center text-2xl font-black opacity-0 transition-opacity duration-200 pointer-events-none z-20">
+                    Mensaje
+                </div>
+
+                <!-- SVG Pentagrama -->
+                <div class="w-full max-w-lg mb-4">
+                    <svg viewBox="0 0 300 160" class="w-full h-auto drop-shadow-sm">
+                        <!-- Líneas del pentagrama (Y: 40, 60, 80, 100, 120) -->
+                        <line x1="20" y1="40" x2="280" y2="40" class="staff-line" />
+                        <line x1="20" y1="60" x2="280" y2="60" class="staff-line" />
+                        <line x1="20" y1="80" x2="280" y2="80" class="staff-line" />
+                        <line x1="20" y1="100" x2="280" y2="100" class="staff-line" />
+                        <line x1="20" y1="120" x2="280" y2="120" class="staff-line" />
+                        
+                        <!-- Clave de Sol (Alta calidad usando el símbolo tipográfico estándar) -->
+                        <text x="35" y="112" font-family="'Times New Roman', Times, serif" font-size="100" fill="#333">&#119070;</text>
+
+                        <!-- Línea adicional (Dinámica, se muestra solo para el Do4) -->
+                        <line id="ledger-line" x1="125" y1="140" x2="175" y2="140" class="ledger-line hidden" />
+                        
+                        <!-- La Nota (Elipse para parecer una figura musical redonda/blanca) -->
+                        <!-- Rotada ligeramente para estilo musical -->
+                        <g id="note-group" transform="translate(150, 100)">
+                            <ellipse id="note-head" cx="0" cy="0" rx="14" ry="10" transform="rotate(-15)" class="note-head" />
+                        </g>
+                    </svg>
+                </div>
+
+            </div>
+
+            <!-- Botonera de Notas -->
+            <div class="bg-gray-100 p-4 rounded-t-3xl shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.1)]">
+                <div class="grid grid-cols-7 gap-2 max-w-2xl mx-auto">
+                    <!-- Colores del arcoíris -->
+                    <button class="note-btn bg-red-500 hover:bg-red-400 border-b-4 border-red-700 active:border-b-0 active:translate-y-1 text-white font-black py-4 rounded-xl text-lg md:text-xl shadow-md transition-all" data-note="DO">DO</button>
+                    <button class="note-btn bg-orange-500 hover:bg-orange-400 border-b-4 border-orange-700 active:border-b-0 active:translate-y-1 text-white font-black py-4 rounded-xl text-lg md:text-xl shadow-md transition-all" data-note="RE">RE</button>
+                    <button class="note-btn bg-yellow-400 hover:bg-yellow-300 border-b-4 border-yellow-600 active:border-b-0 active:translate-y-1 text-yellow-900 font-black py-4 rounded-xl text-lg md:text-xl shadow-md transition-all" data-note="MI">MI</button>
+                    <button class="note-btn bg-green-500 hover:bg-green-400 border-b-4 border-green-700 active:border-b-0 active:translate-y-1 text-white font-black py-4 rounded-xl text-lg md:text-xl shadow-md transition-all" data-note="FA">FA</button>
+                    <button class="note-btn bg-blue-500 hover:bg-blue-400 border-b-4 border-blue-700 active:border-b-0 active:translate-y-1 text-white font-black py-4 rounded-xl text-lg md:text-xl shadow-md transition-all" data-note="SOL">SOL</button>
+                    <button class="note-btn bg-indigo-500 hover:bg-indigo-400 border-b-4 border-indigo-700 active:border-b-0 active:translate-y-1 text-white font-black py-4 rounded-xl text-lg md:text-xl shadow-md transition-all" data-note="LA">LA</button>
+                    <button class="note-btn bg-purple-500 hover:bg-purple-400 border-b-4 border-purple-700 active:border-b-0 active:translate-y-1 text-white font-black py-4 rounded-xl text-lg md:text-xl shadow-md transition-all" data-note="SI">SI</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANTALLA 3: RESULTADOS -->
+        <div id="screen-end" class="hidden p-10 flex-col items-center justify-center text-center h-full min-h-[500px]">
+            <h2 class="text-5xl font-black text-gray-800 mb-2" id="end-title">¡Juego Terminado!</h2>
+            <p class="text-xl text-gray-500 mb-8" id="end-subtitle">Has completado el desafío.</p>
+            
+            <div class="bg-gray-100 rounded-3xl p-8 mb-8 w-full max-w-sm border-2 border-gray-200">
+                <p class="text-gray-500 text-sm font-bold uppercase tracking-wider mb-2">Puntuación Final</p>
+                <p class="text-6xl font-black text-purple-600" id="final-score">0</p>
+                <p class="text-gray-400 mt-2 font-bold" id="final-mode-text">Modo: --</p>
+            </div>
+
+            <button id="btn-restart" class="w-full max-w-sm bg-purple-600 hover:bg-purple-700 text-white font-black text-xl py-4 rounded-xl shadow-lg transform transition hover:scale-105 active:scale-95">
+                Volver a Jugar
+            </button>
+        </div>
+
+    </div>
+
+    <!-- CÓDIGO DE LA APLICACIÓN (Lógica) -->
+    <script>
+        // --- VARIABLES DE ESTADO ---
+        let mode = 'survival'; // 'survival' o 'timeattack'
+        let currentSetting = 5; // Segundos (por nota o total)
+        
+        let score = 0;
+        let lives = 3;
+        let timer = 0;
+        let intervalId = null;
+        let isProcessing = false; // Evita clics múltiples durante el feedback
+
+        // --- DICCIONARIO DE NOTAS ---
+        // El pentagrama SVG va de Y=40 (5ª línea) a Y=120 (1ª línea).
+        // Cada paso de línea o espacio son 10 unidades.
+        const notesData = [
+            { name: 'FA', y: 40,  ledger: false }, // Fa5 (5ª línea)
+            { name: 'MI', y: 50,  ledger: false }, // Mi5 (4º espacio)
+            { name: 'RE', y: 60,  ledger: false }, // Re5 (4ª línea)
+            { name: 'DO', y: 70,  ledger: false }, // Do5 (3er espacio)
+            { name: 'SI', y: 80,  ledger: false }, // Si4 (3ª línea)
+            { name: 'LA', y: 90,  ledger: false }, // La4 (2º espacio)
+            { name: 'SOL', y: 100, ledger: false }, // Sol4 (2ª línea)
+            { name: 'FA', y: 110, ledger: false }, // Fa4 (1er espacio)
+            { name: 'MI', y: 120, ledger: false }, // Mi4 (1ª línea)
+            { name: 'RE', y: 130, ledger: false }, // Re4 (debajo 1ª línea)
+            { name: 'DO', y: 140, ledger: true  }  // Do4 (1ª línea adicional)
+        ];
+        let currentNoteIndex = 0;
+
+        // --- SISTEMA DE AUDIO (Sintetizador sin archivos) ---
+        let audioCtx;
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+            
+            if (type === 'correct') {
+                // Sonido brillante y ascendente
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } else if (type === 'wrong') {
+                // Sonido grave y corto
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 0.3);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+        }
+
+        // --- ELEMENTOS DEL DOM ---
+        const screens = {
+            start: document.getElementById('screen-start'),
+            game: document.getElementById('screen-game'),
+            end: document.getElementById('screen-end')
+        };
+        
+        const ui = {
+            btnSurvival: document.getElementById('btn-mode-survival'),
+            btnTimeAttack: document.getElementById('btn-mode-timeattack'),
+            optSurvival: document.getElementById('options-survival'),
+            optTimeAttack: document.getElementById('options-timeattack'),
+            diffBtns: document.querySelectorAll('.diff-btn'),
+            timeBtns: document.querySelectorAll('.time-btn'),
+            btnStart: document.getElementById('btn-start'),
+            btnRestart: document.getElementById('btn-restart'),
+            score: document.getElementById('score-display'),
+            timeLeft: document.getElementById('time-left'),
+            livesContainer: document.getElementById('lives-container'),
+            noteGroup: document.getElementById('note-group'),
+            ledgerLine: document.getElementById('ledger-line'),
+            feedbackMsg: document.getElementById('feedback-msg'),
+            noteBtns: document.querySelectorAll('.note-btn'),
+            finalScore: document.getElementById('final-score'),
+            finalModeText: document.getElementById('final-mode-text')
+        };
+
+        // --- LÓGICA DE INTERFAZ DE INICIO ---
+        
+        // Cambio de pestañas
+        ui.btnSurvival.addEventListener('click', () => {
+            mode = 'survival';
+            ui.btnSurvival.className = 'flex-1 py-2 rounded-md bg-white shadow-sm font-bold text-purple-600 transition-all';
+            ui.btnTimeAttack.className = 'flex-1 py-2 rounded-md font-bold text-gray-500 hover:text-purple-500 transition-all';
+            ui.optSurvival.classList.remove('hidden');
+            ui.optTimeAttack.classList.add('hidden');
+            selectSettingButton(ui.diffBtns, "5"); // Default
+        });
+
+        ui.btnTimeAttack.addEventListener('click', () => {
+            mode = 'timeattack';
+            ui.btnTimeAttack.className = 'flex-1 py-2 rounded-md bg-white shadow-sm font-bold text-purple-600 transition-all';
+            ui.btnSurvival.className = 'flex-1 py-2 rounded-md font-bold text-gray-500 hover:text-purple-500 transition-all';
+            ui.optTimeAttack.classList.remove('hidden');
+            ui.optSurvival.classList.add('hidden');
+            selectSettingButton(ui.timeBtns, "60"); // Default
+        });
+
+        // Selección de opciones
+        function selectSettingButton(buttons, defaultValue) {
+            buttons.forEach(btn => {
+                if(btn.dataset.time === defaultValue) {
+                    btn.classList.add('ring-2', 'ring-offset-2');
+                    currentSetting = parseInt(btn.dataset.time);
+                } else {
+                    btn.classList.remove('ring-2', 'ring-offset-2');
+                }
+                
+                // Limpiar color fuerte
+                if(btn.classList.contains('bg-purple-600')) {
+                    btn.classList.replace('bg-purple-600', 'bg-purple-100');
+                    btn.classList.replace('text-white', 'text-purple-800');
+                }
+                if(btn.classList.contains('bg-pink-600')) {
+                    btn.classList.replace('bg-pink-600', 'bg-pink-100');
+                    btn.classList.replace('text-white', 'text-pink-800');
+                }
+            });
+            
+            // Resaltar seleccionado
+            const selectedBtn = Array.from(buttons).find(b => b.dataset.time === defaultValue);
+            if(selectedBtn) {
+                if(mode === 'survival') {
+                    selectedBtn.classList.replace('bg-purple-100', 'bg-purple-600');
+                    selectedBtn.classList.replace('text-purple-800', 'text-white');
+                    selectedBtn.classList.add('ring-purple-400');
+                } else {
+                    selectedBtn.classList.replace('bg-pink-100', 'bg-pink-600');
+                    selectedBtn.classList.replace('text-pink-800', 'text-white');
+                    selectedBtn.classList.add('ring-pink-400');
+                }
+            }
+        }
+
+        ui.diffBtns.forEach(btn => {
+            btn.addEventListener('click', () => selectSettingButton(ui.diffBtns, btn.dataset.time));
+        });
+
+        ui.timeBtns.forEach(btn => {
+            btn.addEventListener('click', () => selectSettingButton(ui.timeBtns, btn.dataset.time));
+        });
+
+        // --- LÓGICA DEL JUEGO PRINCIPAL ---
+
+        function showScreen(screenName) {
+            // Ocultar todas las pantallas y asegurar que se elimina su clase flex
+            Object.values(screens).forEach(screen => {
+                screen.classList.add('hidden');
+                screen.classList.remove('flex');
+            });
+
+            // Mostrar la pantalla activa y aplicar flex para un centrado perfecto
+            screens[screenName].classList.remove('hidden');
+            screens[screenName].classList.add('flex');
+        }
+
+        function startGame() {
+            initAudio(); // Inicia el motor de audio al primer clic
+            
+            score = 0;
+            ui.score.innerText = score;
+            isProcessing = false;
+
+            if (mode === 'survival') {
+                lives = 3;
+                ui.livesContainer.classList.remove('hidden');
+                updateLivesDisplay();
+                // El timer se reinicia con cada nota
+            } else {
+                lives = Infinity;
+                ui.livesContainer.classList.add('hidden');
+                timer = currentSetting;
+                ui.timeLeft.innerText = timer;
+                startGlobalTimer();
+            }
+
+            showScreen('game');
+            nextNote();
+        }
+
+        function startGlobalTimer() {
+            clearInterval(intervalId);
+            intervalId = setInterval(() => {
+                timer--;
+                ui.timeLeft.innerText = timer;
+                if(timer <= 0) {
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        function startNoteTimer() {
+            clearInterval(intervalId);
+            timer = currentSetting;
+            ui.timeLeft.innerText = timer;
+            
+            intervalId = setInterval(() => {
+                timer--;
+                ui.timeLeft.innerText = timer;
+                if(timer <= 0) {
+                    clearInterval(intervalId);
+                    handleWrongAnswer(true); // true = por tiempo
+                }
+            }, 1000);
+        }
+
+        function drawNote(index) {
+            const noteData = notesData[index];
+            // Mover el grupo de la nota (eje Y)
+            ui.noteGroup.setAttribute('transform', `translate(150, ${noteData.y})`);
+            
+            // Mostrar u ocultar la línea adicional
+            if (noteData.ledger) {
+                ui.ledgerLine.classList.remove('hidden');
+            } else {
+                ui.ledgerLine.classList.add('hidden');
+            }
+            
+            // Animación de aparición
+            ui.noteGroup.classList.remove('pop');
+            void ui.noteGroup.offsetWidth; // Trigger reflow
+            ui.noteGroup.classList.add('pop');
+        }
+
+        function nextNote() {
+            // Evitar repetir la misma nota seguida
+            let newIndex = currentNoteIndex;
+            while (newIndex === currentNoteIndex) {
+                newIndex = Math.floor(Math.random() * notesData.length);
+            }
+            currentNoteIndex = newIndex;
+            
+            drawNote(currentNoteIndex);
+            
+            if (mode === 'survival') {
+                startNoteTimer();
+            }
+            isProcessing = false;
+        }
+
+        function showFeedback(msg, isCorrect) {
+            ui.feedbackMsg.innerText = msg;
+            ui.feedbackMsg.className = `absolute top-4 left-0 right-0 text-center text-xl md:text-2xl font-black pointer-events-none z-20 ${isCorrect ? 'text-green-500' : 'text-red-500'}`;
+            ui.feedbackMsg.style.opacity = '1';
+            
+            setTimeout(() => {
+                ui.feedbackMsg.style.opacity = '0';
+            }, 1200);
+        }
+
+        function updateLivesDisplay() {
+            ui.livesContainer.innerHTML = '';
+            for(let i=0; i<3; i++) {
+                if(i < lives) ui.livesContainer.innerHTML += '<span class="life text-red-500 drop-shadow-sm">❤️</span>';
+                else ui.livesContainer.innerHTML += '<span class="life text-gray-300">🖤</span>';
+            }
+        }
+
+        function handleWrongAnswer(timeout = false) {
+            playSound('wrong');
+            const correctNoteName = notesData[currentNoteIndex].name;
+            
+            if (timeout) {
+                showFeedback(`¡Tiempo! Era un ${correctNoteName}`, false);
+            } else {
+                showFeedback(`¡Casi! Era un ${correctNoteName}`, false);
+            }
+
+            // Animación de error en la pantalla
+            screens.game.classList.add('shake');
+            setTimeout(() => screens.game.classList.remove('shake'), 400);
+
+            if (mode === 'survival') {
+                lives--;
+                updateLivesDisplay();
+                if (lives <= 0) {
+                    setTimeout(endGame, 1000); // Pequeña pausa antes de terminar
+                    return;
+                }
+            }
+            
+            // Pausa pedagógica antes de la siguiente nota
+            setTimeout(nextNote, 1500);
+        }
+
+        function handleCorrectAnswer() {
+            playSound('correct');
+            score++;
+            ui.score.innerText = score;
+            showFeedback('¡Correcto!', true);
+            
+            // Avanza casi inmediatamente
+            setTimeout(nextNote, 400);
+        }
+
+        function checkAnswer(selectedNoteName) {
+            if (isProcessing) return;
+            isProcessing = true; // Bloquea entrada
+
+            if (mode === 'survival') clearInterval(intervalId); // Pausar timer de nota
+
+            const currentNote = notesData[currentNoteIndex];
+            
+            if (selectedNoteName === currentNote.name) {
+                handleCorrectAnswer();
+            } else {
+                handleWrongAnswer(false);
+            }
+        }
+
+        function endGame() {
+            clearInterval(intervalId);
+            ui.finalScore.innerText = score;
+            
+            let modeText = mode === 'survival' ? `Supervivencia (${currentSetting}s/nota)` : `Contrarreloj (${currentSetting}s total)`;
+            ui.finalModeText.innerText = `Modo: ${modeText}`;
+            
+            const title = document.getElementById('end-title');
+            if(score > 15) title.innerText = "¡Excelente!";
+            else if(score > 5) title.innerText = "¡Buen trabajo!";
+            else title.innerText = "¡Sigue practicando!";
+
+            showScreen('end');
+        }
+
+        // --- EVENTOS ---
+        ui.btnStart.addEventListener('click', startGame);
+        ui.btnRestart.addEventListener('click', () => showScreen('start'));
+
+        ui.noteBtns.forEach(btn => {
+            // Soporta touch y click para pantallas interactivas
+            btn.addEventListener('click', (e) => {
+                e.preventDefault(); // Evita doble disparo en móviles
+                checkAnswer(btn.dataset.note);
+            });
+        });
+
+        // Inicialización visual de los selectores por defecto
+        selectSettingButton(ui.diffBtns, "5");
+    </script>
+</body>
+</html>
